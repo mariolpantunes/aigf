@@ -24,14 +24,24 @@ class GameInterface(ABC):
     Supports both real-time and discrete-time games.
     """
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        is_real_time: bool = False,
+        fps: int = 30,
+        maps_dir: str = "maps",
+    ) -> None:
         """
-        Initializes the GameInterface with default LOBBY state and 30 FPS.
+        Initializes the GameInterface.
+
+        Args:
+            is_real_time (bool): Whether the game logic runs in real-time.
+            fps (int): Target frames per second.
+            maps_dir (str): Directory where map files are stored.
         """
         self.state = GameState.LOBBY
-        self.is_real_time = False
-        self.fps = 30
-        self.maps_dir = "maps"
+        self.is_real_time = is_real_time
+        self.fps = fps
+        self.maps_dir = maps_dir
         self.current_map_name: str = ""
 
     @abstractmethod
@@ -193,10 +203,7 @@ class AIGameServer(GameInterface):
         """
         Initializes the decorated game server.
         """
-        super().__init__()
-        self.is_real_time = is_real_time
-        self.fps = fps
-        self.maps_dir = maps_dir
+        super().__init__(is_real_time=is_real_time, fps=fps, maps_dir=maps_dir)
 
         # Callback slots for decorators (named to avoid namespace conflicts with methods)
         self._connect_cb: Callable[[int], Coroutine[Any, Any, None]] | None = None

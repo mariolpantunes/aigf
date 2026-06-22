@@ -1,16 +1,9 @@
-__author__ = "Mário Antunes"
-__version__ = "1.1.0"
-__email__ = "mario.antunes@ua.pt"
-__status__ = "Development"
-
 import logging
 from typing import Any
 
 try:
-    import orjson  # pyright: ignore[reportMissingImports]
-    HAS_ORJSON = True
+    import orjson as json  # pyright: ignore[reportMissingImports]
 except ImportError:
-    HAS_ORJSON = False
     import json
 
 from .interface import GameInterface
@@ -23,8 +16,6 @@ def serialize(obj: Any) -> Any:
     Serializes an object to JSON. Returns bytes if orjson is available,
     otherwise returns a string.
     """
-    if HAS_ORJSON:
-        return orjson.dumps(obj)
     return json.dumps(obj)
 
 
@@ -104,7 +95,7 @@ class ConnectionManager:
                 "agents": list(self.agent_wss.keys()),
                 "state": self.game.state.name,
                 "maps": self.game.get_map_list(),
-                "current_map": getattr(self.game, "current_map_name", None)
+                "current_map": getattr(self.game, "current_map_name", None),
             }
             try:
                 await self.frontend_ws.send(serialize({"type": "update", **state}))

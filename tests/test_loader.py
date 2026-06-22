@@ -18,18 +18,24 @@ def get_next_port():
 
 
 class TestLoader(unittest.IsolatedAsyncioTestCase):
-    async def asyncSetUp(self):
+    async def asyncSetUp(self):  # vulture: ignore
         os.environ["GAME_CLASS"] = "tests.test_interface.MockGame"
         self.port = get_next_port()
         # Run serve_game in a background task
         self.server_task = asyncio.create_task(serve_game("127.0.0.1", self.port))
-        # Give the server a small moment to start up
-        await asyncio.sleep(0.2)
+
+        # Wait for server to start serving
+        for _ in range(100):
+            import aigf.main as main_mod
+            if main_mod.server and main_mod.server.is_serving():
+                break
+            await asyncio.sleep(0.005)
+
         if self.server_task.done():
             self.server_task.result()
         self.uri = f"ws://127.0.0.1:{self.port}/ws"
 
-    async def asyncTearDown(self):
+    async def asyncTearDown(self):  # vulture: ignore
         await stop_game()
         with contextlib.suppress(Exception):
             await self.server_task

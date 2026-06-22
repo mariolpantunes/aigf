@@ -1,8 +1,3 @@
-__author__ = "Mário Antunes"
-__version__ = "1.1.0"
-__email__ = "mario.antunes@ua.pt"
-__status__ = "Development"
-
 import asyncio
 import importlib
 import logging
@@ -11,10 +6,8 @@ import time
 from typing import Any
 
 try:
-    import orjson  # pyright: ignore[reportMissingImports]
-    HAS_ORJSON = True
+    import orjson as json  # pyright: ignore[reportMissingImports]
 except ImportError:
-    HAS_ORJSON = False
     import json
 
 import contextlib
@@ -34,8 +27,6 @@ def serialize(obj: Any) -> Any:
     Serializes an object to JSON. Returns bytes if orjson is available,
     otherwise returns a string.
     """
-    if HAS_ORJSON:
-        return orjson.dumps(obj)
     return json.dumps(obj)
 
 
@@ -43,8 +34,6 @@ def deserialize(s: Any) -> Any:
     """
     Deserializes JSON data.
     """
-    if HAS_ORJSON:
-        return orjson.loads(s)
     return json.loads(s)
 
 
@@ -102,22 +91,18 @@ def find_static_file(path: str) -> str | None:
     main_module = sys.modules.get("__main__")
     if main_module and hasattr(main_module, "__file__") and main_module.__file__:
         main_dir = os.path.dirname(os.path.abspath(main_module.__file__))
-        search_dirs.extend([
-            os.path.join(main_dir, "frontend"),
-            os.path.join(main_dir, "viewer"),
-            main_dir
-        ])
+        search_dirs.extend([os.path.join(main_dir, "frontend"), os.path.join(main_dir, "viewer"), main_dir])
 
     # Check package's own frontend assets
     search_dirs.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "frontend")))
 
     paths_to_try = [clean_path]
     if clean_path.startswith("framework/"):
-        paths_to_try.append(clean_path[len("framework/"):])
+        paths_to_try.append(clean_path[len("framework/") :])
     elif clean_path.startswith("aigf/"):
-        paths_to_try.append(clean_path[len("aigf/"):])
+        paths_to_try.append(clean_path[len("aigf/") :])
     elif clean_path.startswith("frontend/"):
-        paths_to_try.append(clean_path[len("frontend/"):])
+        paths_to_try.append(clean_path[len("frontend/") :])
 
     for sdir in search_dirs:
         if not os.path.exists(sdir):
@@ -196,12 +181,14 @@ async def process_request(connection: Any, request: Any, game_instance: GameInte
         return Response(
             status_code=200,
             reason_phrase="OK",
-            headers=Headers([
-                ("Content-Type", "application/json"),
-                ("Content-Length", str(len(body_bytes))),
-                ("Connection", "close"),
-            ]),
-            body=body_bytes
+            headers=Headers(
+                [
+                    ("Content-Type", "application/json"),
+                    ("Content-Length", str(len(body_bytes))),
+                    ("Connection", "close"),
+                ]
+            ),
+            body=body_bytes,
         )
 
     # Health Checks
@@ -211,12 +198,14 @@ async def process_request(connection: Any, request: Any, game_instance: GameInte
         return Response(
             status_code=200,
             reason_phrase="OK",
-            headers=Headers([
-                ("Content-Type", "application/json"),
-                ("Content-Length", str(len(body_bytes))),
-                ("Connection", "close"),
-            ]),
-            body=body_bytes
+            headers=Headers(
+                [
+                    ("Content-Type", "application/json"),
+                    ("Content-Length", str(len(body_bytes))),
+                    ("Connection", "close"),
+                ]
+            ),
+            body=body_bytes,
         )
 
     # Static File Server for anything not matching /ws
@@ -224,21 +213,25 @@ async def process_request(connection: Any, request: Any, game_instance: GameInte
         filepath = find_static_file(path)
         if filepath:
             try:
+
                 def read_file() -> bytes:
                     with open(filepath, "rb") as f:
                         return f.read()
+
                 body_bytes = await asyncio.to_thread(read_file)
                 mime = get_mime_type(filepath)
                 return Response(
                     status_code=200,
                     reason_phrase="OK",
-                    headers=Headers([
-                        ("Content-Type", mime),
-                        ("Content-Length", str(len(body_bytes))),
-                        ("Connection", "close"),
-                        ("Access-Control-Allow-Origin", "*"),
-                    ]),
-                    body=body_bytes
+                    headers=Headers(
+                        [
+                            ("Content-Type", mime),
+                            ("Content-Length", str(len(body_bytes))),
+                            ("Connection", "close"),
+                            ("Access-Control-Allow-Origin", "*"),
+                        ]
+                    ),
+                    body=body_bytes,
                 )
             except Exception as e:
                 logging.error(f"Error reading file {filepath}: {e}")
@@ -246,12 +239,14 @@ async def process_request(connection: Any, request: Any, game_instance: GameInte
                 return Response(
                     status_code=500,
                     reason_phrase="Internal Server Error",
-                    headers=Headers([
-                        ("Content-Type", "text/plain"),
-                        ("Content-Length", str(len(body))),
-                        ("Connection", "close"),
-                    ]),
-                    body=body
+                    headers=Headers(
+                        [
+                            ("Content-Type", "text/plain"),
+                            ("Content-Length", str(len(body))),
+                            ("Connection", "close"),
+                        ]
+                    ),
+                    body=body,
                 )
         else:
             # Fall back to health check status description for GET to '/' if no index.html found
@@ -261,24 +256,28 @@ async def process_request(connection: Any, request: Any, game_instance: GameInte
                 return Response(
                     status_code=200,
                     reason_phrase="OK",
-                    headers=Headers([
-                        ("Content-Type", "application/json"),
-                        ("Content-Length", str(len(body_bytes))),
-                        ("Connection", "close"),
-                    ]),
-                    body=body_bytes
+                    headers=Headers(
+                        [
+                            ("Content-Type", "application/json"),
+                            ("Content-Length", str(len(body_bytes))),
+                            ("Connection", "close"),
+                        ]
+                    ),
+                    body=body_bytes,
                 )
 
             body = f"File Not Found: {path}".encode()
             return Response(
                 status_code=404,
                 reason_phrase="Not Found",
-                headers=Headers([
-                    ("Content-Type", "text/plain"),
-                    ("Content-Length", str(len(body))),
-                    ("Connection", "close"),
-                ]),
-                body=body
+                headers=Headers(
+                    [
+                        ("Content-Type", "text/plain"),
+                        ("Content-Length", str(len(body))),
+                        ("Connection", "close"),
+                    ]
+                ),
+                body=body,
             )
 
     return None
@@ -287,7 +286,7 @@ async def process_request(connection: Any, request: Any, game_instance: GameInte
 async def handler(
     websocket: Any,
     game_instance: GameInterface | None = None,
-    manager: ConnectionManager | None = None
+    manager: ConnectionManager | None = None,
 ) -> None:
     """
     WebSocket handler for both frontend and agent clients.
@@ -352,11 +351,8 @@ async def handler(
                         map_data = action.get("map_data")
                         success, error = game_instance.save_map(filename, map_data)
                         with contextlib.suppress(Exception):
-                            await websocket.send(serialize({
-                                "type": "save_response",
-                                "success": success,
-                                "error": error
-                            }))
+                            payload = {"type": "save_response", "success": success, "error": error}
+                            await websocket.send(serialize(payload))
 
                     # Pass message to game implementation for any custom commands
                     await game_instance.process_action(0, action)
@@ -373,11 +369,7 @@ async def handler(
                 await game_instance.on_handshake(player_id, data)
 
                 # Send initial setup
-                setup_data = {
-                    "type": "setup",
-                    "player_id": player_id,
-                    **game_instance.get_setup_payload()
-                }
+                setup_data = {"type": "setup", "player_id": player_id, **game_instance.get_setup_payload()}
                 await websocket.send(serialize(setup_data))
                 await manager.broadcast_frontend()
                 await manager.broadcast_agents()
@@ -418,6 +410,7 @@ async def serve_game_instance(instance: GameInterface, host: str, port: int) -> 
     stop_events.append(local_stop_event)
 
     from functools import partial
+
     local_handler = partial(handler, game_instance=game_instance, manager=manager)
     local_process_request = partial(process_request, game_instance=game_instance)
 
@@ -476,26 +469,27 @@ import argparse
 
 
 def parse_args():
-    parser = argparse.ArgumentParser(
-        description="AI Game Framework Server - Scaffolding for Agent-Based Games."
-    )
+    parser = argparse.ArgumentParser(description="AI Game Framework Server - Scaffolding for Agent-Based Games.")
     parser.add_argument(
-        "--host", "-H",
+        "--host",
+        "-H",
         type=str,
         default=os.getenv("HOST", "0.0.0.0"),
-        help="Host address to bind the server to (default: 0.0.0.0 or $HOST)"
+        help="Host address to bind the server to (default: 0.0.0.0 or $HOST)",
     )
     parser.add_argument(
-        "--port", "-p",
+        "--port",
+        "-p",
         type=int,
         default=int(os.getenv("PORT", "8765")),
-        help="Port number to listen on (default: 8765 or $PORT)"
+        help="Port number to listen on (default: 8765 or $PORT)",
     )
     parser.add_argument(
-        "--game-class", "-g",
+        "--game-class",
+        "-g",
         type=str,
         default=os.getenv("GAME_CLASS", ""),
-        help="Game class path in format 'package.module.ClassName' (default: $GAME_CLASS)"
+        help="Game class path in format 'package.module.ClassName' (default: $GAME_CLASS)",
     )
     return parser.parse_args()
 

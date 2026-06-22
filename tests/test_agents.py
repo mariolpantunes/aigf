@@ -5,6 +5,7 @@ import os
 import sys
 import tempfile
 import unittest
+from typing import Any
 from unittest.mock import AsyncMock
 
 import websockets
@@ -17,15 +18,6 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "examples"))
 
 
 # ---- Helpers ----
-
-async def drain(ws, timeout=0.3):
-    messages = []
-    with contextlib.suppress(asyncio.TimeoutError):
-        while True:
-            msg = await asyncio.wait_for(ws.recv(), timeout=timeout)
-            messages.append(json.loads(msg))
-    return messages
-
 
 async def recv_typed(ws, msg_type, timeout=2.0):
     deadline = asyncio.get_event_loop().time() + timeout
@@ -47,49 +39,127 @@ def get_next_port():
     return _port_counter
 
 
+class UnifiedMockGame(AIGameServer):
+    def __init__(self, is_real_time=False, fps=30, maps_dir="maps", tick_sleep=0.0):
+        super().__init__(is_real_time=is_real_time, fps=fps, maps_dir=maps_dir)
+        self.players = {}
+        self.secret_word = "pipeline"
+        self.guessed_letters = []
+        self.remaining_lives = 6
+        self.game_status = "RUNNING"
+        self.ticks = 0
+        self.loaded_maps = []
+        self.tick_sleep = tick_sleep
+
+        @self.on_connect
+        async def _connect(pid):  # vulture: ignore
+            self.players[pid] = f"Agent {pid}"
+            if len(self.players) == 1:
+                self.guessed_letters = []
+                self.remaining_lives = 6
+                self.game_status = "RUNNING"
+                self.state = GameState.RUNNING
+
+        @self.on_disconnect
+        async def _disconnect(pid):  # vulture: ignore
+            if pid in self.players:
+                del self.players[pid]
+            if not self.players:
+                self.game_status = "LOBBY"
+                self.state = GameState.LOBBY
+
+        @self.on_action
+        async def _action(pid, act):  # vulture: ignore
+            cmd = act.get("action") or act.get("cmd") or ""
+            if isinstance(cmd, str):
+                cmd = cmd.lower()
+                if cmd in ("reset", "reset_sim"):
+                    self.guessed_letters = []
+                    self.remaining_lives = 6
+                    self.game_status = "RUNNING"
+                    return
+                if self.game_status != "RUNNING":
+                    return
+                if len(cmd) == 1 and cmd.isalpha():
+                    self.guessed_letters.append(cmd)
+
+        @self.on_tick
+        async def _tick(dt):  # vulture: ignore
+            self.ticks += 1
+            if self.tick_sleep > 0:
+                await asyncio.sleep(self.tick_sleep)
+
+        @self.on_get_state
+        def _state():  # vulture: ignore
+            return {
+                "masked_word": "".join([c if c in self.guessed_letters else "_" for c in self.secret_word]),
+                "guessed_letters": list(self.guessed_letters),
+                "remaining_lives": self.remaining_lives,
+                "status": self.game_status,
+                "secret_word": self.secret_word if self.game_status in ("WON", "LOST") else "",
+                "ticks": self.ticks,
+            }
+
+        @self.on_get_setup
+        def _setup():  # vulture: ignore
+            return {"max_lives": 6}
+
+    async def on_handshake(self, player_id, data):
+        if data.get("name") == "EvilBot":
+            raise ValueError("Handshake failed maliciously")
+        await super().on_handshake(player_id, data)
+
+    def load_map_data(self, map_data: dict[str, Any]) -> None:
+        self.loaded_maps.append(map_data)
+
+
 class SimpleGame(AIGameServer):
     def __init__(self):
         super().__init__(is_real_time=False)
         self._state_data = {"board": [1, 2, 3], "turn": 0}
 
         @self.on_connect
-        async def _connect(pid):
+        async def _connect(pid):  # vulture: ignore
             pass
 
         @self.on_disconnect
-        async def _disconnect(pid):
+        async def _disconnect(pid):  # vulture: ignore
             pass
 
         @self.on_action
-        async def _action(pid, act):
+        async def _action(pid, act):  # vulture: ignore
             self._state_data["turn"] += 1
 
         @self.on_get_state
-        def _state():
+        def _state():  # vulture: ignore
             return dict(self._state_data)
 
 
 class TestAgentCommunication(unittest.IsolatedAsyncioTestCase):
-    async def asyncSetUp(self):
-        import hangman.main as hangman_mod  # pyright: ignore[reportMissingImports]
+    async def asyncSetUp(self):  # vulture: ignore
+        import aigf.main as main_mod
+        main_mod.server = None
+        main_mod.game_instance = None
 
-        # Reset all hangman global state before each test
-        hangman_mod.secret_word = ""
-        hangman_mod.guessed_letters = []
-        hangman_mod.remaining_lives = 6
-        hangman_mod.game_status = "LOBBY"
-        hangman_mod.players.clear()
-
-        self.app = hangman_mod.app
+        self.app = UnifiedMockGame()
         self.port = get_next_port()
         self.server_task = asyncio.create_task(serve_game_instance(self.app, "127.0.0.1", self.port))
-        await asyncio.sleep(0.3)
+
+        # Wait for server to start serving
+        for _ in range(100):
+            if main_mod.game_instance is self.app and main_mod.server and main_mod.server.is_serving():
+                break
+            await asyncio.sleep(0.005)
+
         if self.server_task.done():
             self.server_task.result()
         self.url = f"ws://127.0.0.1:{self.port}/ws"
 
-    async def asyncTearDown(self):
+    async def asyncTearDown(self):  # vulture: ignore
         await stop_game()
+        import aigf.main as main_mod
+        main_mod.server = None
+        main_mod.game_instance = None
         with contextlib.suppress(Exception):
             await self.server_task
 
@@ -113,20 +183,19 @@ class TestAgentCommunication(unittest.IsolatedAsyncioTestCase):
         async with websockets.connect(self.url) as ws:
             await ws.send(json.dumps({"client": "agent", "name": "TestBot"}))
             await recv_typed(ws, "setup")
-            await drain(ws)
+            await recv_typed(ws, "update")
 
             await ws.send(json.dumps({"action": "e"}))
             update = await recv_typed(ws, "update")
             self.assertIn("e", update["guessed_letters"])
 
     async def test_action_rejected_when_not_running(self):
-        import hangman.main as hangman_mod  # pyright: ignore[reportMissingImports]
         async with websockets.connect(self.url) as ws:
             await ws.send(json.dumps({"client": "agent", "name": "TestBot"}))
             await recv_typed(ws, "setup")
-            await drain(ws)
+            await recv_typed(ws, "update")
 
-            hangman_mod.game_status = "WON"
+            self.app.game_status = "WON"
             await ws.send(json.dumps({"action": "z"}))
             update = await recv_typed(ws, "update")
             self.assertNotIn("z", update["guessed_letters"])
@@ -138,12 +207,14 @@ class TestAgentCommunication(unittest.IsolatedAsyncioTestCase):
         ):
             await ws1.send(json.dumps({"client": "agent", "name": "Bot1"}))
             await recv_typed(ws1, "setup")
+            await recv_typed(ws1, "update")
 
             await ws2.send(json.dumps({"client": "agent", "name": "Bot2"}))
             await recv_typed(ws2, "setup")
+            await recv_typed(ws2, "update")
 
-            await drain(ws1)
-            await drain(ws2)
+            # Consume connection update broadcast on ws1
+            await recv_typed(ws1, "update")
 
             await ws1.send(json.dumps({"action": "s"}))
             u1 = await recv_typed(ws1, "update")
@@ -158,15 +229,15 @@ class TestAgentCommunication(unittest.IsolatedAsyncioTestCase):
         try:
             await ws1.send(json.dumps({"client": "agent", "name": "Bot1"}))
             await recv_typed(ws1, "setup")
+            await recv_typed(ws1, "update")
 
             await ws2.send(json.dumps({"client": "agent", "name": "Bot2"}))
             await recv_typed(ws2, "setup")
+            await recv_typed(ws2, "update")
 
-            await drain(ws1)
-            await drain(ws2)
+            await recv_typed(ws1, "update")
 
             await ws2.close()
-            await asyncio.sleep(0.2)
 
             update = await recv_typed(ws1, "update", timeout=2.0)
             self.assertEqual(update["type"], "update")
@@ -193,11 +264,11 @@ class TestAgentCommunication(unittest.IsolatedAsyncioTestCase):
         ):
             await ws_agent.send(json.dumps({"client": "agent", "name": "Bot"}))
             await recv_typed(ws_agent, "setup")
-            await drain(ws_agent)
+            await recv_typed(ws_agent, "update")
 
             await ws_front.send(json.dumps({"client": "frontend"}))
-            await drain(ws_agent)
-            await drain(ws_front)
+            await recv_typed(ws_agent, "update")
+            await recv_typed(ws_front, "update")
 
             await ws_front.send(json.dumps({"action": "some_custom_action"}))
             update = await recv_typed(ws_agent, "update", timeout=2.0)
@@ -210,10 +281,11 @@ class TestAgentCommunication(unittest.IsolatedAsyncioTestCase):
         ):
             await ws_agent.send(json.dumps({"client": "agent", "name": "Bot"}))
             await recv_typed(ws_agent, "setup")
+            await recv_typed(ws_agent, "update")
 
             await ws_front.send(json.dumps({"client": "frontend"}))
-            await drain(ws_agent)
-            await drain(ws_front)
+            await recv_typed(ws_agent, "update")
+            await recv_typed(ws_front, "update")
 
             await ws_front.send(json.dumps({"action": "reset_sim"}))
             reset_msg = await recv_typed(ws_agent, "reset", timeout=2.0)
@@ -230,14 +302,20 @@ class TestAgentCommunication(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(code, 1008)
 
     async def test_handshake_failure_does_not_leak_connection(self):
-        class BadHandshakeGame(SimpleGame):
-            async def on_handshake(self, player_id, data):
-                raise ValueError("Handshake failed maliciously")
+        import aigf.main as main_mod
+        main_mod.server = None
+        main_mod.game_instance = None
 
-        game = BadHandshakeGame()
+        game = UnifiedMockGame()
         port = get_next_port()
         server_task = asyncio.create_task(serve_game_instance(game, "127.0.0.1", port))
-        await asyncio.sleep(0.2)
+
+        # Wait for server to start serving
+        for _ in range(100):
+            if main_mod.game_instance is game and main_mod.server and main_mod.server.is_serving():
+                break
+            await asyncio.sleep(0.005)
+
         if server_task.done():
             server_task.result()
 
@@ -248,32 +326,36 @@ class TestAgentCommunication(unittest.IsolatedAsyncioTestCase):
                 with contextlib.suppress(Exception):
                     await ws.recv()
 
-            import aigf.main as main_mod
             self.assertIsNotNone(main_mod.manager)
             if main_mod.manager is not None:
                 self.assertEqual(len(main_mod.manager.agent_wss), 0)
         finally:
             await stop_game()
+            main_mod.server = None
+            main_mod.game_instance = None
             with contextlib.suppress(Exception):
                 await server_task
 
     async def test_load_map_resets_simulation_state(self):
-        class MapResetGame(SimpleGame):
-            def __init__(self):
-                super().__init__()
-                self.state = GameState.RUNNING
-                self.maps_dir = tempfile.mkdtemp()
-                self.map_file = os.path.join(self.maps_dir, "test_map.json")
-                with open(self.map_file, "w") as f:
-                    json.dump({"layout": []}, f)
+        temp_dir = tempfile.mkdtemp()
+        map_file = os.path.join(temp_dir, "test_map.json")
+        with open(map_file, "w") as f:
+            json.dump({"layout": []}, f)
 
-            def load_map_data(self, data):
-                pass
+        import aigf.main as main_mod
+        main_mod.server = None
+        main_mod.game_instance = None
 
-        game = MapResetGame()
+        game = UnifiedMockGame(maps_dir=temp_dir)
         port = get_next_port()
         server_task = asyncio.create_task(serve_game_instance(game, "127.0.0.1", port))
-        await asyncio.sleep(0.2)
+
+        # Wait for server to start serving
+        for _ in range(100):
+            if main_mod.game_instance is game and main_mod.server and main_mod.server.is_serving():
+                break
+            await asyncio.sleep(0.005)
+
         if server_task.done():
             server_task.result()
 
@@ -284,29 +366,31 @@ class TestAgentCommunication(unittest.IsolatedAsyncioTestCase):
                 game.state = GameState.RUNNING
 
                 await ws.send(json.dumps({"action": "load_map", "filename": "test_map.json"}))
-                await asyncio.sleep(0.2)
+
+                # Poll state change instead of hardcoded sleep
+                for _ in range(100):
+                    if game.state == GameState.LOBBY:
+                        break
+                    await asyncio.sleep(0.005)
 
                 self.assertEqual(game.state, GameState.LOBBY)
         finally:
             await stop_game()
+            main_mod.server = None
+            main_mod.game_instance = None
             with contextlib.suppress(Exception):
                 await server_task
             with contextlib.suppress(Exception):
-                os.remove(game.map_file)
-                os.rmdir(game.maps_dir)
+                os.remove(map_file)
+                os.rmdir(temp_dir)
 
     async def test_real_time_loop_maintains_fps(self):
-        class SlowGame(SimpleGame):
-            def __init__(self):
-                super().__init__()
-                self.is_real_time = True
-                self.fps = 10
-                self.state = GameState.RUNNING
+        import aigf.main as main_mod
+        main_mod.server = None
+        main_mod.game_instance = None
 
-            async def tick(self, dt):
-                await asyncio.sleep(0.04)
-
-        game = SlowGame()
+        game = UnifiedMockGame(is_real_time=True, fps=10, tick_sleep=0.04)
+        game.state = GameState.RUNNING
 
         sleep_calls = []
         original_sleep = asyncio.sleep
@@ -317,7 +401,13 @@ class TestAgentCommunication(unittest.IsolatedAsyncioTestCase):
 
         port = get_next_port()
         server_task = asyncio.create_task(serve_game_instance(game, "127.0.0.1", port))
-        await asyncio.sleep(0.2)
+
+        # Wait for server to start serving
+        for _ in range(100):
+            if main_mod.game_instance is game and main_mod.server and main_mod.server.is_serving():
+                break
+            await asyncio.sleep(0.005)
+
         if server_task.done():
             server_task.result()
 
@@ -331,6 +421,8 @@ class TestAgentCommunication(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(0.03 <= s <= 0.09, f"Expected sleep around 0.06s, got {s}")
         finally:
             await stop_game()
+            main_mod.server = None
+            main_mod.game_instance = None
             with contextlib.suppress(Exception):
                 await server_task
 

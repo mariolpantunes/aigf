@@ -7,8 +7,8 @@ from aigf.interface import GameInterface, GameState
 
 
 class MockGame(GameInterface):
-    def __init__(self):
-        super().__init__()
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
         self.players = []
         self.actions = []
         self.ticks = 0
@@ -70,3 +70,16 @@ class TestGameInterface(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(non_existent)
         finally:
             shutil.rmtree(tmp_dir)
+
+    def test_constructor_arguments(self):
+        """
+        Ensure that GameInterface can be initialized with custom arguments.
+        """
+        custom_fps = 60
+        custom_maps = "custom_maps_dir"
+        game = MockGame(fps=custom_fps, maps_dir=custom_maps, is_real_time=True)
+
+        self.assertEqual(game.fps, custom_fps)
+        self.assertEqual(game.maps_dir, custom_maps)
+        self.assertTrue(game.is_real_time)
+        self.assertEqual(game.state, GameState.LOBBY)

@@ -27,7 +27,7 @@ A real-time obstacle avoidance game modeled after the classic offline dinosaur b
 Run the game server from the repository root:
 
 ```bash
-python3 -m dino_jump.main
+python3 -m examples.dino_jump.main
 ```
 Or directly via:
 ```bash
@@ -44,7 +44,7 @@ The browser page acts as a visual dashboard (Viewer) that renders the game state
 To active-play the game, start the manual agent in your terminal:
 
 ```bash
-python3 -m dino_jump.manual_agent
+python3 -m examples.dino_jump.manual_agent
 ```
 Or directly via:
 ```bash
@@ -72,7 +72,7 @@ A discrete, event-driven word guessing game. It demonstrates how to utilize disc
 Run the game server from the repository root:
 
 ```bash
-python3 -m hangman.main
+python3 -m examples.hangman.main
 ```
 Or directly via:
 ```bash
@@ -89,7 +89,7 @@ You can play directly inside the browser by clicking the alphabet buttons or typ
 Alternatively, you can play directly from your terminal using the discrete CLI agent:
 
 ```bash
-python3 -m hangman.manual_agent
+python3 -m examples.hangman.manual_agent
 ```
 Or directly via:
 ```bash

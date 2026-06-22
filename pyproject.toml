@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ai-game-framework"
-version = "1.1.0"
+version = "1.2.0"
 authors = [
     { name = "Mário Antunes", email = "mario.antunes@ua.pt" }
 ]
@@ -31,8 +31,11 @@ where = ["src"]
 aigf = ["frontend/*"]
 
 [tool.ruff]
-line-length = 120
 target-version = "py310"
+line-length = 120
+exclude = [
+    "venv"
+]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "W", "N", "UP", "B", "A", "C4", "SIM", "RET", "ARG", "PTH"]
@@ -42,6 +45,14 @@ ignore = ["PTH", "ARG", "E402", "B027"]
 include = ["src", "tests"]
 extraPaths = ["src"]
 pythonVersion = "3.10"
-typeCheckingMode = "basic"
+typeCheckingMode = "standard"
+failOnWarnings = false
 venvPath = "."
 venv = "venv"
+
+[tool.vulture]
+ignore_names = [
+    "_connect", "_disconnect", "_action", "_tick", "_state", "_setup",
+    "asyncSetUp", "asyncTearDown", "on_player_handshake", "on_start",
+    "on_stop", "on_reset", "on_load_map", "connection", "disconnect"
+]
