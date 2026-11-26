@@ -169,3 +169,38 @@ class TestAgentState(unittest.IsolatedAsyncioTestCase):
             raw = ws.send.call_args[0][0]
             data = json.loads(raw.decode() if isinstance(raw, bytes) else raw)
             self.assertEqual(data, {"type": "update", "view": pid})
+
+
+class MaskedGame(MockGame):
+    def get_state(self): return {"scores": [1, 2], "fleet": {"1": "A1", "2": "B2"}, "valid_actions": [0]}
+    def agent_mask(self, player_id): return {"scores", "valid_actions"}
+
+
+class TestAgentMask(unittest.IsolatedAsyncioTestCase):
+    async def test_default_mask_sends_everything(self):
+        self.assertEqual(MockGame().get_agent_state(1), {"test": "data"})
+
+    async def test_mask_filters_state(self):
+        self.assertEqual(MaskedGame().get_agent_state(1), {"scores": [1, 2], "valid_actions": [0]})
+
+    async def test_masked_key_never_reaches_agent(self):
+        manager = ConnectionManager(MaskedGame())
+        ws = AsyncMock()
+        await manager.connect_agent(ws)
+        await manager.broadcast_agents()
+        raw = ws.send.call_args[0][0]
+        self.assertNotIn("fleet", raw.decode() if isinstance(raw, bytes) else raw)
+
+    async def test_decorator_mask(self):
+        from aigf.interface import AIGameServer
+        server = AIGameServer()
+        server.on_get_state(lambda: {"a": 1, "b": 2})
+        server.on_agent_mask(lambda pid: {"a"})
+        self.assertEqual(server.get_agent_state(1), {"a": 1})
+
+    def test_fog_grid(self):
+        from aigf import fog_grid
+        grid = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
+        self.assertEqual(fog_grid(grid, (0, 0), 1), [[1, 2, None], [4, 5, None], [None, None, None]])
+        self.assertEqual(grid[2][2], 9)
+        self.assertEqual(fog_grid(grid, (1, 1), 0, unknown=-1)[0], [-1, -1, -1])

@@ -39,6 +39,19 @@ pip install .
 
 ---
 
+## Hidden Information
+
+Each agent receives `GameInterface.get_agent_state(player_id)`. By default it is the viewer state filtered by `agent_mask(player_id)`,
+an allow-list of top-level keys (`None` sends everything). Games on grids can hide cells outside an observer's radius with `aigf.fog_grid`.
+
+```python
+class MyGame(GameInterface):
+    def agent_mask(self, player_id):
+        return {"my_ships", "scores", "valid_actions"}
+```
+
+---
+
 ## How it Works: Webpage Integration
 
 The framework handles HTTP requests through a specialized static file server routing mechanism. 

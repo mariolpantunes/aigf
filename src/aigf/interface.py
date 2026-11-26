@@ -9,6 +9,29 @@ from collections.abc import Callable, Coroutine
 from enum import Enum
 from typing import Any
 
+UNKNOWN = None
+"""Value that :func:`fog_grid` puts in hidden cells."""
+
+
+def fog_grid(grid: list[list[Any]], center: tuple[int, int], radius: int, unknown: Any = UNKNOWN) -> list[list[Any]]:
+    """
+    Hides the cells of a 2D grid outside a square radius around a position.
+
+    Args:
+        grid (list[list[Any]]): Rows of cells, indexed ``grid[row][col]``.
+        center (tuple[int, int]): ``(row, col)`` of the observer.
+        radius (int): Chebyshev distance that stays visible.
+        unknown (Any): Replacement for hidden cells.
+
+    Returns:
+        list[list[Any]]: A new grid; the input is not modified.
+    """
+    r0, c0 = center
+    return [
+        [cell if abs(r - r0) <= radius and abs(c - c0) <= radius else unknown for c, cell in enumerate(row)]
+        for r, row in enumerate(grid)
+    ]
+
 
 class GameState(Enum):
     """
@@ -110,7 +133,8 @@ class GameInterface(ABC):
         """
         Returns the state sent to one agent (hidden-information games).
 
-        Defaults to :meth:`get_state`, so existing games are unaffected. Override it
+        Defaults to :meth:`get_state` filtered by :meth:`agent_mask`, so existing games
+        are unaffected. Override :meth:`agent_mask`, or this method,
         when an agent must not see the full state (e.g. the opponent's hidden board).
 
         Args:
@@ -119,7 +143,26 @@ class GameInterface(ABC):
         Returns:
             Dict[str, Any]: The agent's view of the game state.
         """
-        return self.get_state()
+        state = self.get_state()
+        mask = self.agent_mask(player_id)
+        if mask is None:
+            return state
+        return {k: v for k, v in state.items() if k in mask}
+
+    def agent_mask(self, player_id: int) -> set[str] | None:
+        """
+        Allow-list of top-level state keys an agent may see.
+
+        Applied by the default :meth:`get_agent_state`. Any key not listed is
+        removed, so a forgotten field cannot leak. ``None`` (default) sends everything.
+
+        Args:
+            player_id (int): The ID of the agent that receives the state.
+
+        Returns:
+            set[str] | None: Visible keys, or None for no masking.
+        """
+        return None
 
     def get_setup_payload(self) -> dict[str, Any]:
         """
@@ -227,6 +270,7 @@ class AIGameServer(GameInterface):
         self._action_cb: Callable[[int, dict[str, Any]], Coroutine[Any, Any, None]] | None = None
         self._tick_cb: Callable[[float], Coroutine[Any, Any, None]] | None = None
         self._get_state_cb: Callable[[], dict[str, Any]] | None = None
+        self._agent_mask_cb: Callable[[int], set[str] | None] | None = None
         self._get_agent_state_cb: Callable[[int], dict[str, Any]] | None = None
         self._get_setup_cb: Callable[[], dict[str, Any]] | None = None
         self._start_cb: Callable[[], Coroutine[Any, Any, None]] | None = None
@@ -262,6 +306,10 @@ class AIGameServer(GameInterface):
 
     def on_get_agent_state(self, func):
         self._get_agent_state_cb = func
+        return func
+
+    def on_agent_mask(self, func):
+        self._agent_mask_cb = func
         return func
 
     def on_get_setup(self, func):
@@ -317,6 +365,11 @@ class AIGameServer(GameInterface):
         if self._get_agent_state_cb:
             return self._get_agent_state_cb(player_id)
         return super().get_agent_state(player_id)
+
+    def agent_mask(self, player_id: int) -> set[str] | None:
+        if self._agent_mask_cb:
+            return self._agent_mask_cb(player_id)
+        return super().agent_mask(player_id)
 
     def get_setup_payload(self) -> dict[str, Any]:
         if self._get_setup_cb:
