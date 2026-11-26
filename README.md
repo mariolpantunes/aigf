@@ -68,9 +68,9 @@ With a list, the package assets (`/aigf/framework.js`, `/aigf/nord.css`) are ser
 
 The framework handles HTTP requests through a specialized static file server routing mechanism. 
 When a web browser connects to the server (e.g. `http://localhost:8765/`):
-1. **HTML Serving**: The server checks the game's `viewer/` or `frontend/` directory for an `index.html` file and serves it as the root webpage.
+1. **HTML Serving**: The server looks for an `index.html` in the folders listed in `static_dirs` and serves it as the root webpage. With the default `static_dirs=None` no files are served.
 2. **Asset Bundling**: The custom HTML imports `/aigf/framework.js` or `/aigf/nord.css`.
-3. **Automatic Routing**: The framework's internal path resolver interceptor (`find_static_file`) catches requests starting with `/aigf/` or `/framework/` and automatically serves the embedded assets bundled inside the pip package wheel. No Nginx, complex volume binds, or system-wide assets are required!
+3. **Automatic Routing**: The framework's internal path resolver interceptor (`find_static_file`) catches requests starting with `/aigf/` or `/framework/` and automatically serves (when `static_dirs` is set) the embedded assets bundled inside the pip package wheel. No Nginx, complex volume binds, or system-wide assets are required!
 
 ```javascript
 // Inside your viewer/index.html
