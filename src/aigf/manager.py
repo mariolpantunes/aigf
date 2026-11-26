@@ -118,11 +118,11 @@ class ConnectionManager:
 
     async def broadcast_agents(self) -> None:
         """
-        Broadcasts the current game state to all connected agents.
+        Sends each connected agent its own view of the game state.
         """
-        state = self.game.get_state()
         for player_id, agent_ws in list(self.agent_wss.items()):
             try:
+                state = self.game.get_agent_state(player_id)
                 await agent_ws.send(serialize({"type": "update", **state}))
             except Exception as e:
                 logging.error(f"Error broadcasting state to Agent {player_id}: {e}")

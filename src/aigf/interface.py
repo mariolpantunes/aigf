@@ -1,5 +1,5 @@
 __author__ = "Mário Antunes"
-__version__ = "1.1.0"
+__version__ = "1.3.0"
 __email__ = "mario.antunes@ua.pt"
 __status__ = "Development"
 
@@ -105,6 +105,21 @@ class GameInterface(ABC):
             Dict[str, Any]: The game state dictionary.
         """
         pass
+
+    def get_agent_state(self, player_id: int) -> dict[str, Any]:
+        """
+        Returns the state sent to one agent (hidden-information games).
+
+        Defaults to :meth:`get_state`, so existing games are unaffected. Override it
+        when an agent must not see the full state (e.g. the opponent's hidden board).
+
+        Args:
+            player_id (int): The ID of the agent that receives the state.
+
+        Returns:
+            Dict[str, Any]: The agent's view of the game state.
+        """
+        return self.get_state()
 
     def get_setup_payload(self) -> dict[str, Any]:
         """
@@ -212,6 +227,7 @@ class AIGameServer(GameInterface):
         self._action_cb: Callable[[int, dict[str, Any]], Coroutine[Any, Any, None]] | None = None
         self._tick_cb: Callable[[float], Coroutine[Any, Any, None]] | None = None
         self._get_state_cb: Callable[[], dict[str, Any]] | None = None
+        self._get_agent_state_cb: Callable[[int], dict[str, Any]] | None = None
         self._get_setup_cb: Callable[[], dict[str, Any]] | None = None
         self._start_cb: Callable[[], Coroutine[Any, Any, None]] | None = None
         self._stop_cb: Callable[[], Coroutine[Any, Any, None]] | None = None
@@ -242,6 +258,10 @@ class AIGameServer(GameInterface):
 
     def on_get_state(self, func):
         self._get_state_cb = func
+        return func
+
+    def on_get_agent_state(self, func):
+        self._get_agent_state_cb = func
         return func
 
     def on_get_setup(self, func):
@@ -292,6 +312,11 @@ class AIGameServer(GameInterface):
         if self._get_state_cb:
             return self._get_state_cb()
         return {}
+
+    def get_agent_state(self, player_id: int) -> dict[str, Any]:
+        if self._get_agent_state_cb:
+            return self._get_agent_state_cb(player_id)
+        return super().get_agent_state(player_id)
 
     def get_setup_payload(self) -> dict[str, Any]:
         if self._get_setup_cb:

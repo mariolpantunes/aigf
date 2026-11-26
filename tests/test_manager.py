@@ -145,3 +145,27 @@ class TestConnectionManager(unittest.IsolatedAsyncioTestCase):
 
         await manager.broadcast_agents()
         ws_good.send.assert_called()
+
+
+class HiddenInfoGame(MockGame):
+    def get_state(self):
+        return {"secret": "full"}
+
+    def get_agent_state(self, player_id):
+        return {"view": player_id}
+
+
+class TestAgentState(unittest.IsolatedAsyncioTestCase):
+    async def test_default_agent_state_is_get_state(self):
+        self.assertEqual(MockGame().get_agent_state(1), {"test": "data"})
+
+    async def test_broadcast_agents_uses_per_agent_state(self):
+        manager = ConnectionManager(HiddenInfoGame())
+        ws1, ws2 = AsyncMock(), AsyncMock()
+        await manager.connect_agent(ws1)
+        await manager.connect_agent(ws2)
+        await manager.broadcast_agents()
+        for ws, pid in ((ws1, 1), (ws2, 2)):
+            raw = ws.send.call_args[0][0]
+            data = json.loads(raw.decode() if isinstance(raw, bytes) else raw)
+            self.assertEqual(data, {"type": "update", "view": pid})

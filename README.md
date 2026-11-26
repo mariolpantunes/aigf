@@ -2,10 +2,10 @@
 
 [![PyPI - Version](https://img.shields.io/badge/pypi-v1.0.0-blue)](https://pypi.org/project/ai-game-framework)
 [![Python Version](https://img.shields.io/badge/python-%3E%3D3.10-blue)](https://pypi.org/project/ai-game-framework)
-[![GitHub License](https://img.shields.io/github/license/mariolpantunes/ai-game-framework)](LICENSE)
-[![GitHub Pages](https://img.shields.io/badge/docs-GitHub_Pages-blue)](https://mariolpantunes.github.io/ai-game-framework/)
+[![GitHub License](https://img.shields.io/github/license/mariolpantunes/aigf)](LICENSE)
+[![GitHub Pages](https://img.shields.io/badge/docs-GitHub_Pages-blue)](https://mariolpantunes.github.io/aigf/)
 
-An elegant, high-performance, asynchronous Python library designed to streamline the development, testing, and optimization of AI agents in both real-time and discrete-time games. Detailed documentation is hosted on [GitHub Pages](https://mariolpantunes.github.io/ai-game-framework/).
+An elegant, high-performance, asynchronous Python library designed to streamline the development, testing, and optimization of AI agents in both real-time and discrete-time games. Detailed documentation is hosted on [GitHub Pages](https://mariolpantunes.github.io/aigf/).
 
 Inspired by modern web micro-frameworks like **FastAPI** and **Flask**, `aigf` allows developers to build games using clean functional decorators or object-oriented classes. It bundles a fully integrated lightweight HTTP/WebSocket server that automatically serves custom visualizers along with packaged styling (`nord.css`) and client-side logic (`framework.js`).
 
@@ -28,7 +28,7 @@ Inspired by modern web micro-frameworks like **FastAPI** and **Flask**, `aigf` a
 Add it directly to your game project's `requirements.txt`:
 
 ```text
-ai-game-framework >= 1.1.0
+ai-game-framework >= 1.3.0
 ```
 
 Or install it directly from source/PyPI:
