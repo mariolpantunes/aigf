@@ -18,8 +18,10 @@ def get_next_port():
 
 
 class TestLoader(unittest.IsolatedAsyncioTestCase):
+    game_class = "tests.test_interface.MockGame"
+
     async def asyncSetUp(self):  # vulture: ignore
-        os.environ["GAME_CLASS"] = "tests.test_interface.MockGame"
+        os.environ["GAME_CLASS"] = self.game_class
         self.port = get_next_port()
         # Run serve_game in a background task
         self.server_task = asyncio.create_task(serve_game("127.0.0.1", self.port))
@@ -56,6 +58,23 @@ class TestLoader(unittest.IsolatedAsyncioTestCase):
         data = json.loads(body.decode("utf-8"))
         self.assertEqual(data["status"], "running")
         self.assertTrue(data["game_loaded"])
+
+    async def test_default_serves_no_files(self):
+        loop = asyncio.get_running_loop()
+        def get_file():
+            conn = http.client.HTTPConnection("127.0.0.1", self.port)
+            conn.request("GET", "/framework/nord.css")
+            status = conn.getresponse().status
+            conn.close()
+            return status
+        self.assertEqual(await loop.run_in_executor(None, get_file), 404)
+
+
+class TestLoaderStatic(TestLoader):
+    game_class = "tests.test_interface.StaticMockGame"
+
+    async def test_default_serves_no_files(self):
+        self.skipTest("only meaningful for the default game")
 
     async def test_static_file_serving(self):
         loop = asyncio.get_running_loop()

@@ -9,13 +9,6 @@ from collections.abc import Callable, Coroutine, Sequence
 from enum import Enum
 from typing import Any
 
-
-class _DefaultDirs:
-    """Sentinel type: serve the conventional static folders."""
-
-
-DEFAULT_STATIC_DIRS = _DefaultDirs()
-
 UNKNOWN = None
 """Value that :func:`fog_grid` puts in hidden cells."""
 
@@ -59,7 +52,7 @@ class GameInterface(ABC):
         is_real_time: bool = False,
         fps: int = 30,
         maps_dir: str = "maps",
-        static_dirs: Sequence[str] | None | _DefaultDirs = DEFAULT_STATIC_DIRS,
+        static_dirs: Sequence[str] | None = None,
     ) -> None:
         """
         Initializes the GameInterface.
@@ -69,16 +62,11 @@ class GameInterface(ABC):
             fps (int): Target frames per second.
             maps_dir (str): Directory where map files are stored.
             static_dirs (Sequence[str] | None): Folders served over HTTP, searched in order
-                (relative paths resolve against the working directory). The default serves the
-                conventional ``frontend/``, ``viewer/``, ``game/frontend``, ``game/viewer`` of the
-                working directory and of the main script. ``None`` serves no files at all
-                (e.g. a pygame frontend); the package assets (``/aigf/framework.js``) are served
-                whenever the value is not ``None``.
+                (relative paths resolve against the working directory). ``None`` (default)
+                serves no files at all, e.g. for a pygame frontend. With a list, the package
+                assets (``/aigf/framework.js``) are served as well.
         """
-        self.serve_static = static_dirs is not None
-        self.static_dirs: list[str] | None = (
-            None if static_dirs is None or isinstance(static_dirs, _DefaultDirs) else list(static_dirs)
-        )
+        self.static_dirs: list[str] | None = None if static_dirs is None else list(static_dirs)
         self.state = GameState.LOBBY
         self.is_real_time = is_real_time
         self.fps = fps
@@ -280,7 +268,7 @@ class AIGameServer(GameInterface):
         is_real_time: bool = False,
         fps: int = 30,
         maps_dir: str = "maps",
-        static_dirs: Sequence[str] | None | _DefaultDirs = DEFAULT_STATIC_DIRS,
+        static_dirs: Sequence[str] | None = None,
     ) -> None:
         """
         Initializes the decorated game server.

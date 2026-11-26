@@ -65,39 +65,21 @@ def get_mime_type(filepath: str) -> str:
     return MIME_TYPES.get(ext, "application/octet-stream")
 
 
-def find_static_file(path: str, static_dirs: list[str] | None = None) -> str | None:
+def find_static_file(path: str, static_dirs: list[str]) -> str | None:
     """
-    Finds a static file matching path inside standard directories.
+    Finds a static file matching path inside the given directories or the package assets.
     Prevents directory traversal attacks.
 
     Args:
         path (str): Requested URL path.
-        static_dirs (list[str] | None): Folders to search instead of the conventional ones.
+        static_dirs (list[str]): Folders to search, relative to the working directory.
     """
     clean_path = path.lstrip("/")
     if not clean_path:
         clean_path = "index.html"
 
     cwd = os.getcwd()
-
-    import sys
-
-    if static_dirs is not None:
-        search_dirs = [os.path.join(cwd, d) for d in static_dirs]
-    else:
-        # We search in these directories in order:
-        search_dirs = [
-            os.path.join(cwd, "frontend"),
-            os.path.join(cwd, "viewer"),
-            os.path.join(cwd, "game", "frontend"),
-            os.path.join(cwd, "game", "viewer"),
-        ]
-
-        # Dynamically resolve relative to the main executing script folder (e.g. dino_jump/)
-        main_module = sys.modules.get("__main__")
-        if main_module and hasattr(main_module, "__file__") and main_module.__file__:
-            main_dir = os.path.dirname(os.path.abspath(main_module.__file__))
-            search_dirs.extend([os.path.join(main_dir, "frontend"), os.path.join(main_dir, "viewer")])
+    search_dirs = [os.path.join(cwd, d) for d in static_dirs]
 
     # Check package's own frontend assets
     search_dirs.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "frontend")))
@@ -215,8 +197,9 @@ async def process_request(connection: Any, request: Any, game_instance: GameInte
         )
 
     # Static File Server for anything not matching /ws
-    if path != "/ws" and (game_instance is None or getattr(game_instance, "serve_static", True)):
-        filepath = find_static_file(path, getattr(game_instance, "static_dirs", None))
+    if path != "/ws":
+        static_dirs = game_instance.static_dirs if game_instance is not None else None
+        filepath = find_static_file(path, static_dirs) if static_dirs is not None else None
         if filepath:
             try:
 

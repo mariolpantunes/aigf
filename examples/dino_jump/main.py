@@ -4,6 +4,7 @@ __email__ = "mario.antunes@ua.pt"
 __status__ = "Development"
 
 import logging
+import os
 import random
 from typing import Any
 
@@ -12,7 +13,8 @@ from aigf.interface import AIGameServer, GameState
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - DINO_JUMP - %(levelname)s - %(message)s")
 
 # Initialize real-time server at 30 FPS
-app = AIGameServer(is_real_time=True, fps=30)
+VIEWER_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "viewer")
+app = AIGameServer(is_real_time=True, fps=30, static_dirs=[VIEWER_DIR])
 
 # Constants
 GROUND_Y = 300.0

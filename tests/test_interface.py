@@ -32,6 +32,11 @@ class MockGame(GameInterface):
         return {"players": self.players, "ticks": self.ticks}
 
 
+class StaticMockGame(MockGame):
+    def __init__(self, **kwargs):
+        super().__init__(static_dirs=["."], **kwargs)
+
+
 class TestGameInterface(unittest.IsolatedAsyncioTestCase):
     async def test_game_lifecycle(self):
         game = MockGame()

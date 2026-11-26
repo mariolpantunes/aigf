@@ -4,6 +4,7 @@ __email__ = "mario.antunes@ua.pt"
 __status__ = "Development"
 
 import logging
+import os
 import random
 from typing import Any
 
@@ -12,7 +13,7 @@ from aigf.interface import AIGameServer, GameState
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - HANGMAN - %(levelname)s - %(message)s")
 
 # Initialize discrete game server (no real-time loop ticks needed)
-app = AIGameServer(is_real_time=False)
+app = AIGameServer(is_real_time=False, static_dirs=[os.path.join(os.path.dirname(os.path.abspath(__file__)), "viewer")])
 
 # Dictionary of secret words
 WORDS = [

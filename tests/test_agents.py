@@ -579,7 +579,7 @@ class TestStaticFileUnit(unittest.TestCase):
 
         try:
             with patch("os.getcwd", return_value=app_dir):
-                result = find_static_file("../app-sibling/secret.txt")
+                result = find_static_file("../app-sibling/secret.txt", ["."])
                 self.assertIsNone(result)
         finally:
             shutil.rmtree(tmp_dir)
@@ -600,29 +600,25 @@ class TestStaticFileUnit(unittest.TestCase):
             f.write("ok")
         try:
             with patch("os.getcwd", return_value=root):
-                self.assertIsNone(find_static_file("/pyproject.toml"))
-                self.assertIsNone(find_static_file("/.env"))
-                self.assertEqual(find_static_file("/index.html"), os.path.join(root, "viewer", "index.html"))
+                self.assertIsNone(find_static_file("/pyproject.toml", ["viewer"]))
+                self.assertIsNone(find_static_file("/.env", ["viewer"]))
+                found = find_static_file("/index.html", ["viewer"])
+                self.assertEqual(found, os.path.join(root, "viewer", "index.html"))
+                self.assertIsNone(find_static_file("/../.env", ["viewer"]))
         finally:
             shutil.rmtree(root)
 
-    def test_explicit_static_dirs(self):
+    def test_absolute_static_dir(self):
         import shutil
         import tempfile
-        from unittest.mock import patch
 
         from aigf.main import find_static_file
 
         root = tempfile.mkdtemp()
-        os.mkdir(os.path.join(root, "web"))
-        os.mkdir(os.path.join(root, "viewer"))
-        for d in ("web", "viewer"):
-            with open(os.path.join(root, d, "index.html"), "w") as f:
-                f.write(d)
+        with open(os.path.join(root, "index.html"), "w") as f:
+            f.write("ok")
         try:
-            with patch("os.getcwd", return_value=root):
-                self.assertEqual(find_static_file("/index.html", ["web"]), os.path.join(root, "web", "index.html"))
-                self.assertIsNone(find_static_file("/../viewer/index.html", ["web"]))
+            self.assertEqual(find_static_file("/", [root]), os.path.join(root, "index.html"))
         finally:
             shutil.rmtree(root)
 
@@ -641,10 +637,8 @@ class TestStaticDisabled(unittest.IsolatedAsyncioTestCase):
             await stop_game()
             task.cancel()
 
-    async def test_none_serves_nothing(self):
-        from aigf.interface import AIGameServer
-        self.assertEqual(await self._get(AIGameServer(static_dirs=None), "/aigf/framework.js"), 426)
+    async def test_default_serves_nothing(self):
+        self.assertEqual(await self._get(AIGameServer(), "/aigf/framework.js"), 404)
 
-    async def test_default_serves_package_assets(self):
-        from aigf.interface import AIGameServer
-        self.assertEqual(await self._get(AIGameServer(), "/aigf/framework.js"), 200)
+    async def test_dirs_serve_package_assets(self):
+        self.assertEqual(await self._get(AIGameServer(static_dirs=["viewer"]), "/aigf/framework.js"), 200)
