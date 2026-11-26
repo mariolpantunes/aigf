@@ -5,9 +5,16 @@ __status__ = "Development"
 
 import os
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable, Coroutine, Sequence
 from enum import Enum
 from typing import Any
+
+
+class _DefaultDirs:
+    """Sentinel type: serve the conventional static folders."""
+
+
+DEFAULT_STATIC_DIRS = _DefaultDirs()
 
 UNKNOWN = None
 """Value that :func:`fog_grid` puts in hidden cells."""
@@ -52,6 +59,7 @@ class GameInterface(ABC):
         is_real_time: bool = False,
         fps: int = 30,
         maps_dir: str = "maps",
+        static_dirs: Sequence[str] | None | _DefaultDirs = DEFAULT_STATIC_DIRS,
     ) -> None:
         """
         Initializes the GameInterface.
@@ -60,7 +68,17 @@ class GameInterface(ABC):
             is_real_time (bool): Whether the game logic runs in real-time.
             fps (int): Target frames per second.
             maps_dir (str): Directory where map files are stored.
+            static_dirs (Sequence[str] | None): Folders served over HTTP, searched in order
+                (relative paths resolve against the working directory). The default serves the
+                conventional ``frontend/``, ``viewer/``, ``game/frontend``, ``game/viewer`` of the
+                working directory and of the main script. ``None`` serves no files at all
+                (e.g. a pygame frontend); the package assets (``/aigf/framework.js``) are served
+                whenever the value is not ``None``.
         """
+        self.serve_static = static_dirs is not None
+        self.static_dirs: list[str] | None = (
+            None if static_dirs is None or isinstance(static_dirs, _DefaultDirs) else list(static_dirs)
+        )
         self.state = GameState.LOBBY
         self.is_real_time = is_real_time
         self.fps = fps
@@ -257,11 +275,17 @@ class AIGameServer(GameInterface):
     Allows developers to register game and viewer hooks using function decorators.
     """
 
-    def __init__(self, is_real_time: bool = False, fps: int = 30, maps_dir: str = "maps") -> None:
+    def __init__(
+        self,
+        is_real_time: bool = False,
+        fps: int = 30,
+        maps_dir: str = "maps",
+        static_dirs: Sequence[str] | None | _DefaultDirs = DEFAULT_STATIC_DIRS,
+    ) -> None:
         """
         Initializes the decorated game server.
         """
-        super().__init__(is_real_time=is_real_time, fps=fps, maps_dir=maps_dir)
+        super().__init__(is_real_time=is_real_time, fps=fps, maps_dir=maps_dir, static_dirs=static_dirs)
 
         # Callback slots for decorators (named to avoid namespace conflicts with methods)
         self._connect_cb: Callable[[int], Coroutine[Any, Any, None]] | None = None

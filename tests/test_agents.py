@@ -1,5 +1,6 @@
 import asyncio
 import contextlib
+import http.client
 import json
 import os
 import sys
@@ -604,3 +605,46 @@ class TestStaticFileUnit(unittest.TestCase):
                 self.assertEqual(find_static_file("/index.html"), os.path.join(root, "viewer", "index.html"))
         finally:
             shutil.rmtree(root)
+
+    def test_explicit_static_dirs(self):
+        import shutil
+        import tempfile
+        from unittest.mock import patch
+
+        from aigf.main import find_static_file
+
+        root = tempfile.mkdtemp()
+        os.mkdir(os.path.join(root, "web"))
+        os.mkdir(os.path.join(root, "viewer"))
+        for d in ("web", "viewer"):
+            with open(os.path.join(root, d, "index.html"), "w") as f:
+                f.write(d)
+        try:
+            with patch("os.getcwd", return_value=root):
+                self.assertEqual(find_static_file("/index.html", ["web"]), os.path.join(root, "web", "index.html"))
+                self.assertIsNone(find_static_file("/../viewer/index.html", ["web"]))
+        finally:
+            shutil.rmtree(root)
+
+
+class TestStaticDisabled(unittest.IsolatedAsyncioTestCase):
+    async def _get(self, game, path):
+        port = 8999
+        task = asyncio.create_task(serve_game_instance(game, "127.0.0.1", port))
+        await asyncio.sleep(0.3)
+        try:
+            conn = http.client.HTTPConnection("127.0.0.1", port)
+            await asyncio.to_thread(conn.request, "GET", path)
+            resp = await asyncio.to_thread(conn.getresponse)
+            return resp.status
+        finally:
+            await stop_game()
+            task.cancel()
+
+    async def test_none_serves_nothing(self):
+        from aigf.interface import AIGameServer
+        self.assertEqual(await self._get(AIGameServer(static_dirs=None), "/aigf/framework.js"), 426)
+
+    async def test_default_serves_package_assets(self):
+        from aigf.interface import AIGameServer
+        self.assertEqual(await self._get(AIGameServer(), "/aigf/framework.js"), 200)

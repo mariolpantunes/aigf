@@ -52,6 +52,20 @@ class MyGame(GameInterface):
 
 ---
 
+## Static Files
+
+Choose what the HTTP server exposes when you create the game:
+
+```python
+GameInterface(static_dirs=["viewer", "assets"])  # exactly these folders (relative to the working directory)
+GameInterface(static_dirs=None)                  # serve no files at all (e.g. a pygame frontend)
+```
+
+By default the conventional `frontend/`, `viewer/`, `game/frontend` and `game/viewer` folders are served. Package assets
+(`/aigf/framework.js`, `/aigf/nord.css`) are served unless `static_dirs=None`.
+
+---
+
 ## How it Works: Webpage Integration
 
 The framework handles HTTP requests through a specialized static file server routing mechanism. 
