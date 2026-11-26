@@ -582,3 +582,25 @@ class TestStaticFileUnit(unittest.TestCase):
                 self.assertIsNone(result)
         finally:
             shutil.rmtree(tmp_dir)
+
+    def test_find_static_file_does_not_serve_project_root(self):
+        import shutil
+        import tempfile
+        from unittest.mock import patch
+
+        from aigf.main import find_static_file
+
+        root = tempfile.mkdtemp()
+        os.mkdir(os.path.join(root, "viewer"))
+        for name in ("pyproject.toml", ".env"):
+            with open(os.path.join(root, name), "w") as f:
+                f.write("secret")
+        with open(os.path.join(root, "viewer", "index.html"), "w") as f:
+            f.write("ok")
+        try:
+            with patch("os.getcwd", return_value=root):
+                self.assertIsNone(find_static_file("/pyproject.toml"))
+                self.assertIsNone(find_static_file("/.env"))
+                self.assertEqual(find_static_file("/index.html"), os.path.join(root, "viewer", "index.html"))
+        finally:
+            shutil.rmtree(root)

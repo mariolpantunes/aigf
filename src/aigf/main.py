@@ -84,14 +84,13 @@ def find_static_file(path: str) -> str | None:
         os.path.join(cwd, "viewer"),
         os.path.join(cwd, "game", "frontend"),
         os.path.join(cwd, "game", "viewer"),
-        cwd,
     ]
 
     # Dynamically resolve relative to the main executing script folder (e.g. dino_jump/)
     main_module = sys.modules.get("__main__")
     if main_module and hasattr(main_module, "__file__") and main_module.__file__:
         main_dir = os.path.dirname(os.path.abspath(main_module.__file__))
-        search_dirs.extend([os.path.join(main_dir, "frontend"), os.path.join(main_dir, "viewer"), main_dir])
+        search_dirs.extend([os.path.join(main_dir, "frontend"), os.path.join(main_dir, "viewer")])
 
     # Check package's own frontend assets
     search_dirs.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "frontend")))
