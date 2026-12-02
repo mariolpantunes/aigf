@@ -1,9 +1,12 @@
 export class GameClient {
   /**
    * Initializes the GameClient and connects to the framework.
-   * @param {number} port - The port the framework backend is running on (default 8765).
+   * @param {number} [port] - Port of the framework backend. Omit it when the page is served by
+   *   the framework (or a proxy in front of it): the port of the page URL is used, and the
+   *   scheme and default port follow the page (`wss` on HTTPS). Pass it only when the page
+   *   is served from elsewhere.
    */
-  constructor(port = 8765) {
+  constructor(port = undefined) {
     this.ws = null;
     this.port = port;
     this._onUpdate = null;
@@ -18,11 +21,23 @@ export class GameClient {
   }
 
   /**
+   * Builds the WebSocket URL of the backend.
+   * @param {number} [port] - Explicit backend port; omitted: the port of the page.
+   * @returns {string} The `ws://` or `wss://` URL, matching the page scheme.
+   */
+  static wsUrl(port) {
+    const { protocol, hostname, port: pagePort } = window.location;
+    const scheme = protocol === "https:" ? "wss" : "ws";
+    const host = hostname || "localhost";
+    const chosen = port || pagePort || (protocol === "file:" ? 8765 : "");
+    return `${scheme}://${host}${chosen ? ":" + chosen : ""}/ws`;
+  }
+
+  /**
    * Establishes the WebSocket connection.
    */
   connect() {
-    const serverHost = window.location.hostname || "localhost";
-    this.ws = new WebSocket(`ws://${serverHost}:${this.port}/ws`);
+    this.ws = new WebSocket(GameClient.wsUrl(this.port));
 
     this.ws.onopen = () => {
       console.log("Connected to AI Game Framework.");

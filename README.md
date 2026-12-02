@@ -1,6 +1,6 @@
 # <img src="assets/logo.svg" alt="logo" width="128" height="128" align="middle"> AI Game Framework (aigf)
 
-[![PyPI - Version](https://img.shields.io/badge/pypi-v1.3.0-blue)](https://pypi.org/project/ai-game-framework)
+[![PyPI - Version](https://img.shields.io/badge/pypi-v1.3.1-blue)](https://pypi.org/project/ai-game-framework)
 [![Python Version](https://img.shields.io/badge/python-%3E%3D3.10-blue)](https://pypi.org/project/ai-game-framework)
 [![GitHub License](https://img.shields.io/github/license/mariolpantunes/aigf)](LICENSE)
 [![GitHub Pages](https://img.shields.io/badge/docs-GitHub_Pages-blue)](https://mariolpantunes.github.io/aigf/)
@@ -76,8 +76,9 @@ When a web browser connects to the server (e.g. `http://localhost:8765/`):
 // Inside your viewer/index.html
 import { GameClient } from "/aigf/framework.js";
 
-// Instantiates a client connecting automatically to ws://localhost:8765/ws
-const client = new GameClient(8765);
+// Connects to the backend that served the page (same host and port; wss on HTTPS).
+// Pass a port only when the page is served from elsewhere: new GameClient(8765).
+const client = new GameClient();
 
 client.onUpdate((state) => {
   // Renders the real-time game state coordinates on canvas

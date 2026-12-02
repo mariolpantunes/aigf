@@ -260,7 +260,7 @@
     const headerState = document.getElementById("headerState");
 
     // Connect WebSocket
-    const client = new GameClient(8765);
+    const client = new GameClient();
 
     restartBtn.addEventListener("click", () => {
       client.sendAction({ action: "reset" });
