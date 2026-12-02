@@ -36,3 +36,6 @@ jobs:
         
       - name: Run tests with unittest
         run: python -m unittest discover -s tests
+
+      - name: Run GameClient URL test with node
+        run: node --test tests/test_ws_url.mjs

@@ -41,14 +41,20 @@ pip install .
 
 ## Hidden Information
 
-Each agent receives `GameInterface.get_agent_state(player_id)`. By default it is the viewer state filtered by `agent_mask(player_id)`,
-an allow-list of top-level keys (`None` sends everything). Games on grids can hide cells outside an observer's radius with `aigf.fog_grid`.
+`get_state()` is viewer-only. Each agent receives `GameInterface.get_agent_state(player_id)` instead. By default it is the viewer state filtered by `agent_mask(player_id)`,
+an allow-list of top-level keys: a field that is not listed is never sent, so a forgotten field cannot leak (`None` sends everything). Games on grids can hide cells outside an observer's radius with `aigf.fog_grid`.
 
 ```python
 class MyGame(GameInterface):
     def agent_mask(self, player_id):
         return {"my_ships", "scores", "valid_actions"}
 ```
+
+---
+
+## Viewer Connection
+
+A viewer served by the framework must call `new GameClient()` with no port: it then connects to the host and port of the page (`wss` on HTTPS, no port on 80/443), so it works behind a proxy too. Pass a port, e.g. `new GameClient(8765)`, only when the page is served from elsewhere.
 
 ---
 
@@ -152,6 +158,10 @@ Located in `examples/hangman/`. A turn-based word-discovery game with zero ticks
 Validate code changes using unittest:
 ```bash
 python3 -m unittest discover -s tests
+```
+The `GameClient.wsUrl` test needs Node.js only (no browser); `make test` runs both suites:
+```bash
+node --test tests/test_ws_url.mjs
 ```
 
 ---

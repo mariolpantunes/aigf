@@ -13,3 +13,13 @@ docs:
 	cp -r assets docs_out/assets
 
 	@echo "Documentation built successfully!"
+
+.PHONY: test test-js test-py
+
+test: test-py test-js
+
+test-py:
+	venv/bin/python -m unittest discover -s tests
+
+test-js:
+	node --test tests/test_ws_url.mjs
